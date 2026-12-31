@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>分享營業摘要</title>
+<script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<style>
+  body{font-family:-apple-system,"Noto Sans TC","PingFang TC",sans-serif;margin:0;padding:32px 20px;color:#333;text-align:center;background:#fafafa}
+  h1{font-size:18px;margin:0 0 8px}
+  p{font-size:14px;color:#666;margin:8px 0}
+  button{margin-top:20px;background:#C8102E;color:#fff;border:0;border-radius:8px;padding:12px 28px;font-size:16px}
+  .err{color:#D93025}
+</style>
+</head>
+<body>
+<h1>這味泰泰 營業摘要</h1>
+<p id="msg">準備中…</p>
+<button id="btn" hidden>選擇要分享的好友／群組</button>
+<script>
+// ★ 把下面換成 LINE Developers 裡 LIFF App 的 LIFF ID
+const LIFF_ID = "請填入LIFF_ID";
+
+const G="#1E9E5A", R="#D93025", GR="#888888", DK="#333333", RED="#C8102E";
+const pct = x => (x>=0?"+":"") + (x*100).toFixed(1) + "%";
+const col = x => x>=0 ? G : R;
+const fmt = n => n.toLocaleString("en-US");
+const t = (text, o={}) => Object.assign({type:"text", text:String(text)}, o);
+
+function row(cells, size, header){
+  const flex=[2,4,3,2,3];
+  return {type:"box",layout:"horizontal",spacing:"sm",contents:cells.map((c,i)=>{
+    const [txt,clr] = Array.isArray(c) ? c : [c, header?GR:DK];
+    return t(txt,{size,flex:flex[i],align:i?"end":"start",color:clr});
+  })};
+}
+function header(top, date){
+  return {type:"box",layout:"vertical",backgroundColor:RED,paddingAll:"16px",
+    contents:[t(top,{color:"#FFFFFF",size:"sm"}), t(date,{color:"#FFFFFF",size:"xl",weight:"bold"})]};
+}
+function kpi(label,val){
+  return {type:"box",layout:"vertical",flex:1,contents:[
+    t(label,{size:"xxs",color:GR,align:"center"}), t(val,{size:"md",weight:"bold",align:"center",color:DK})]};
+}
+function buildFlex(d){
+  const stores=[row(["分店","營業額","週比","主餐","每份主餐"],"xs",true)];
+  for(const [n,sales,w,m,p] of d.s) stores.push(row([n,fmt(sales),[pct(w),col(w)],String(m),String(p)],"sm"));
+  const b1={type:"bubble",size:"giga",header:header("這味泰泰 營業摘要",d.d),
+    body:{type:"box",layout:"vertical",spacing:"md",contents:[
+      t("全品牌淨銷售額",{size:"xs",color:GR}),
+      {type:"box",layout:"baseline",spacing:"sm",contents:[
+        t("NT$"+fmt(d.t),{size:"xxl",weight:"bold",color:DK,flex:0}),
+        t(pct(d.w)+" vs 上週同日",{size:"sm",color:col(d.w),flex:0})]},
+      {type:"box",layout:"horizontal",backgroundColor:"#F5F5F5",cornerRadius:"8px",paddingAll:"10px",
+        contents:[kpi("主餐份數",String(d.m)),kpi("客單價","NT$"+d.a),kpi("每份主餐","NT$"+d.p)]},
+      {type:"separator"}, t("各店",{size:"sm",weight:"bold",color:DK}), ...stores]}};
+  const b2={type:"bubble",size:"giga",header:header("主餐前 10 名（全品牌）",d.d),
+    body:{type:"box",layout:"vertical",spacing:"md",contents:d.k.map(([n,q],i)=>({
+      type:"box",layout:"horizontal",contents:[
+        t(i+1,{size:"sm",flex:1,color:RED,weight:"bold"}),
+        t(n,{size:"sm",flex:8,wrap:true,color:DK}),
+        t(q+" 份",{size:"sm",flex:3,align:"end",color:DK})]}))}};
+  return {type:"flex",altText:`${d.d.split("（")[0]} 營業摘要：全品牌 NT$${fmt(d.t)}（${pct(d.w)}），主餐 ${d.m} 份`,
+    contents:{type:"carousel",contents:[b1,b2]}};
+}
+async function decode(z){
+  const b64=z.replace(/-/g,"+").replace(/_/g,"/")+"===".slice((z.length+3)%4);
+  const bytes=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));
+  const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate"));
+  return JSON.parse(await new Response(stream).text());
+}
+const msg=document.getElementById("msg"), btn=document.getElementById("btn");
+const fail=e=>{msg.textContent=e; msg.className="err";};
+
+(async()=>{
+  try{
+    await liff.init({liffId:LIFF_ID});
+    const z=new URLSearchParams(location.search).get("d");
+    if(!z) return fail("找不到營業資料，請從 LINE 卡片上的「分享」按鈕開啟。");
+    const data=await decode(z);
+    const message=buildFlex(data);
+    if(!liff.isApiAvailable("shareTargetPicker")) return fail("這個 LINE 版本不支援分享，請更新 LINE。");
+    msg.textContent=data.d+" 的營業摘要已準備好";
+    btn.hidden=false;
+    const share=async()=>{
+      try{
+        const res=await liff.shareTargetPicker([message]);
+        if(res){ msg.textContent="已分享 ✓"; setTimeout(()=>liff.isInClient()&&liff.closeWindow(),800); }
+        else msg.textContent="已取消，可以再按一次選擇對象";
+      }catch(e){ fail("分享失敗："+(e.message||e)); }
+    };
+    btn.onclick=share;
+    share();   // 開啟後直接跳出選擇器
+  }catch(e){ fail("初始化失敗："+(e.message||e)); }
+})();
+</script>
+</body>
+</html>
