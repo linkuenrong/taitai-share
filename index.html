@@ -45,6 +45,17 @@ function kpi(label,val){
 function buildFlex(d){
   const stores=[row(["分店","營業額","週比","主餐","每份主餐"],"xs",true)];
   for(const [n,sales,w,m,p] of d.s) stores.push(row([n,fmt(sales),[pct(w),col(w)],String(m),String(p)],"sm"));
+  const hasAdd=d.s.length&&d.s[0].length>=9;
+  const arv=x=>x[5]?(x[6]+x[7]+x[8])/x[5]:0, arf=x=>x[9]||(x[5]?(arv(x)*100).toFixed(1)+"%":"-");
+  const row3=(cells,size,hdr,bold)=>({type:"box",layout:"horizontal",spacing:"sm",contents:cells.map((c,i)=>t(c,{size,flex:[2,2,2,2,2,3][i],align:i?"end":"start",color:hdr?GR:DK,weight:bold?"bold":"regular"}))});
+  let b3=null;
+  if(hasAdd){
+    const SA=[...d.s].sort((x,y)=>arv(y)-arv(x)); const sum=i=>d.s.reduce((a,x)=>a+x[i],0);
+    const add=[row3(["分店","訂單","A","B","C","加購率"],"xs",true)].concat(SA.map(x=>row3([x[0],String(x[5]),String(x[6]),String(x[7]),String(x[8]),arf(x)],"sm")));
+    add.push({type:"separator"},row3(["全品牌",String(sum(5)),String(sum(6)),String(sum(7)),String(sum(8)),d.ar],"sm",false,true));
+    add.push(t("A＝升級泰式奶茶　B＝奶茶＋蝦醬空心菜　C＝奶茶＋月亮蝦餅（3片）",{size:"xxs",color:GR,wrap:true}),t("加購率＝套餐 A＋B＋C 份數 ÷ 訂單數（已扣退單）",{size:"xxs",color:GR,wrap:true}));
+    b3={type:"bubble",size:"giga",header:header("各店加購（套餐 A／B／C）",d.d),body:{type:"box",layout:"vertical",spacing:"md",contents:add}};
+  }
   const b1={type:"bubble",size:"giga",header:header("這味泰泰 營業摘要",d.d),
     body:{type:"box",layout:"vertical",spacing:"md",contents:[
       t("全品牌淨銷售額",{size:"xs",color:GR}),
@@ -52,7 +63,7 @@ function buildFlex(d){
         t("NT$"+fmt(d.t),{size:"xxl",weight:"bold",color:DK,flex:0}),
         t(pct(d.w)+" vs 上週同日",{size:"sm",color:col(d.w),flex:0})]},
       {type:"box",layout:"horizontal",backgroundColor:"#F5F5F5",cornerRadius:"8px",paddingAll:"10px",
-        contents:[kpi("主餐份數",String(d.m)),kpi("客單價","NT$"+d.a),kpi("每份主餐","NT$"+d.p)]},
+        contents:[kpi("主餐份數",String(d.m)),kpi("客單價","NT$"+d.a),kpi("每份主餐","NT$"+d.p)].concat(d.ar?[kpi("加購率",d.ar)]:[])},
       {type:"separator"}, t("各店",{size:"sm",weight:"bold",color:DK}), ...stores]}};
   const b2={type:"bubble",size:"giga",header:header(`主餐排行（全品牌 ${d.k.length} 項）`,d.d),
     body:{type:"box",layout:"vertical",spacing:"sm",contents:d.k.map(([n,q],i)=>({
@@ -61,7 +72,7 @@ function buildFlex(d){
         t(n,{size:"sm",flex:8,wrap:true,color:DK}),
         t(q+" 份",{size:"sm",flex:3,align:"end",color:DK})]}))}};
   return {type:"flex",altText:`${d.d.split("（")[0]} 營業摘要：全品牌 NT$${fmt(d.t)}（${pct(d.w)}），主餐 ${d.m} 份`,
-    contents:{type:"carousel",contents:[b1,b2]}};
+    contents:{type:"carousel",contents:b3?[b1,b2,b3]:[b1,b2]}};
 }
 async function decode(z){
   const b64=z.replace(/-/g,"+").replace(/_/g,"/")+"===".slice((z.length+3)%4);
