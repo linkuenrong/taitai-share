@@ -54,8 +54,8 @@ function buildFlex(d){
       {type:"box",layout:"horizontal",backgroundColor:"#F5F5F5",cornerRadius:"8px",paddingAll:"10px",
         contents:[kpi("主餐份數",String(d.m)),kpi("客單價","NT$"+d.a),kpi("每份主餐","NT$"+d.p)]},
       {type:"separator"}, t("各店",{size:"sm",weight:"bold",color:DK}), ...stores]}};
-  const b2={type:"bubble",size:"giga",header:header("主餐前 10 名（全品牌）",d.d),
-    body:{type:"box",layout:"vertical",spacing:"md",contents:d.k.map(([n,q],i)=>({
+  const b2={type:"bubble",size:"giga",header:header(`主餐排行（全品牌 ${d.k.length} 項）`,d.d),
+    body:{type:"box",layout:"vertical",spacing:"sm",contents:d.k.map(([n,q],i)=>({
       type:"box",layout:"horizontal",contents:[
         t(i+1,{size:"sm",flex:1,color:RED,weight:"bold"}),
         t(n,{size:"sm",flex:8,wrap:true,color:DK}),
